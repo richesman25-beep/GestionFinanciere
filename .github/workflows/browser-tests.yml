@@ -1,0 +1,25 @@
+name: Tests navigateur V4
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'www/**'
+      - 'tests/**'
+      - '.github/workflows/browser-tests.yml'
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/finance-key.pem -out /tmp/finance-cert.pem -days 1 -subj /CN=localhost
+      - run: node tests/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-preview
+          path: tests/preview.png
