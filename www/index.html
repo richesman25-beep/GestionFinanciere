@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gestion Financière — Mode Solo</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script
+src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+body {
+background-color: #F4F6F8;
+font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+Roboto, sans-serif;
+}
+.card {
+background: #FFFFFF;
+border: 1px solid #E5E7EB;
+border-radius: 12px;
+}
+</style>
+</head>
+<body class="text-slate-800 antialiased">
+<div id="appScreen" class="min-h-screen flex flex-col lg:flex-row">
+<!-- Sidebar -->
+<aside class="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col justify-between shrink-0">
+
+<div>
+<div class="h-16 px-5 flex items-center gap-3 border-b border-slate-100">
+<div class="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+<i data-lucide="wallet" class="w-5 h-5"></i>
+</div>
+<span class="font-semibold text-base tracking-tight text-slate-900">Gestion
+Financière</span>
+</div>
+<nav class="p-3 flex lg:flex-col gap-1 overflow-x-auto text-sm">
+<button data-tab="dashboard" class="nav-btn whitespace-nowrap flex items-center gap-3 px-3 py-2.5 rounded-lg bg-emerald-50 text-emerald-700 font-medium">
+<i data-lucide="layout-dashboard" class="w-4 h-4"></i> Tableau de bord
+</button>
+<button data-tab="transactions" class="nav-btn whitespace-nowrap flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-50">
+<i data-lucide="arrow-left-right" class="w-4 h-4"></i> Transactions
+</button>
+<button data-tab="savings" class="nav-btn whitespace-nowrap flex items-center
+gap-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-50">
+<i data-lucide="piggy-bank" class="w-4 h-4"></i> Épargne &amp; Objectifs
+</button>
+<button data-tab="settings" class="nav-btn whitespace-nowrap flex items-center
+gap-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-50">
+<i data-lucide="settings" class="w-4 h-4"></i> Paramètres
+</button>
+</nav>
+</div>
+
+<div class="hidden lg:flex p-4 border-t border-slate-100 items-center gap-3">
+<div class="w-9 h-9 rounded-full bg-slate-900 text-white text-xs font-semibold flex
+items-center justify-center">MOI</div>
+<div class="min-w-0">
+<div class="text-xs font-medium text-slate-900 truncate">Espace Personnel</div>
+<div class="text-[11px] text-emerald-600">Firestore actif</div>
+</div>
+</div>
+</aside>
+<!-- Main Area -->
+<div class="flex-1 flex flex-col min-w-0">
+<!-- Header -->
+<header class="min-h-16 bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex
+flex-wrap items-center justify-between gap-3">
+<div class="relative flex-1 min-w-[200px] max-w-md">
+<i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -
+translate-y-1/2"></i>
+<input id="searchInput" type="text" placeholder="Rechercher une transaction..."
+class="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+</div>
+<div class="flex items-center gap-3">
+<span id="syncStatus" class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+<span class="w-2 h-2 rounded-full bg-amber-400"></span> Connexion...
+</span>
+
+<button id="openModalBtn" class="inline-flex items-center gap-2 px-4 py-2
+rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium
+transition">
+<i data-lucide="plus" class="w-4 h-4"></i> Ajouter
+</button>
+</div>
+</header>
+<!-- Bandeau d'erreur éventuel -->
+<div id="dbErrorBanner" class="hidden mx-4 sm:mx-6 mt-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700"></div>
+<!-- Content -->
+<main class="p-4 sm:p-6 space-y-6 max-w-[1440px] w-full mx-auto">
+<!-- DASHBOARD -->
+<section id="tab-dashboard" class="tab-view space-y-6">
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+<div class="card p-5">
+<div class="text-xs font-medium text-slate-500">Solde Total</div>
+<div id="kpiBalance" class="mt-2 text-2xl font-bold text-slate-900">0,00 €</div>
+<div class="text-xs text-slate-400 mt-1">Sauvegardé dans Firestore</div>
+</div>
+<div class="card p-5">
+<div class="text-xs font-medium text-slate-500">Revenus</div>
+<div id="kpiIncome" class="mt-2 text-2xl font-bold text-emerald-600">0,00
+€</div>
+<div id="kpiIncomeCount" class="text-xs text-slate-500 mt-1">0 entrée(s)</div>
+</div>
+<div class="card p-5">
+
+<div class="text-xs font-medium text-slate-500">Dépenses</div>
+<div id="kpiExpenses" class="mt-2 text-2xl font-bold text-rose-600">0,00 €</div>
+<div id="kpiExpenseCount" class="text-xs text-slate-500 mt-1">0 sortie(s)</div>
+</div>
+<div class="card p-5">
+<div class="text-xs font-medium text-slate-500">Capacité d'Épargne</div>
+<div id="kpiSavings" class="mt-2 text-2xl font-bold text-slate-900">0,00 €</div>
+<div id="kpiSavingsRate" class="text-xs text-emerald-600 mt-1">Taux : 0%</div>
+</div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+<div class="card p-5 lg:col-span-2">
+<h2 class="font-semibold text-slate-900 mb-4">Revenus vs Dépenses par
+catégorie</h2>
+<div class="h-72"><canvas id="cashflowChart"></canvas></div>
+</div>
+<div class="card p-5">
+<h2 class="font-semibold text-slate-900 mb-4">Répartition des Dépenses</h2>
+<div class="h-52 flex items-center justify-center"><canvas
+id="categoryChart"></canvas></div>
+<ul id="categoryLegend" class="mt-4 space-y-2 text-xs"></ul>
+</div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+<div class="card p-5">
+<h2 class="font-semibold text-slate-900 mb-4">Transactions Récentes</h2>
+<div id="recentTxList" class="divide-y divide-slate-100 text-sm"></div>
+
+</div>
+<div class="card p-5">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-semibold text-slate-900">Objectifs d'Épargne</h2>
+<button id="openGoalModalBtn" class="text-xs font-medium text-emerald-600
+hover:underline">+ Ajouter</button>
+</div>
+<div id="goalsList" class="space-y-4 text-sm"></div>
+</div>
+</div>
+</section>
+<!-- TRANSACTIONS -->
+<section id="tab-transactions" class="tab-view hidden card p-5">
+<h2 class="font-semibold text-lg mb-4">Toutes les transactions</h2>
+<div class="overflow-x-auto">
+<table class="w-full text-sm text-left">
+<thead class="border-b border-slate-200 text-slate-500 text-xs uppercase">
+<tr>
+<th class="py-2 pr-4">Date</th>
+<th class="py-2 pr-4">Libellé</th>
+<th class="py-2 pr-4">Catégorie</th>
+<th class="py-2 pr-4">Compte</th>
+<th class="py-2 pr-4 text-right">Montant</th>
+<th class="py-2 text-right">Action</th>
+</tr>
+</thead>
+<tbody id="allTxTable" class="divide-y divide-slate-100"></tbody>
+
+</table>
+</div>
+</section>
+<!-- SAVINGS -->
+<section id="tab-savings" class="tab-view hidden card p-5 space-y-4">
+<div class="flex items-center justify-between">
+<h2 class="font-semibold text-lg">Objectifs d'Épargne</h2>
+<button onclick="document.getElementById('openGoalModalBtn').click()"
+class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium">+
+Nouvel objectif</button>
+</div>
+<div id="goalsListFull" class="space-y-4"></div>
+</section>
+<!-- SETTINGS -->
+<section id="tab-settings" class="tab-view hidden card p-6 max-w-xl space-y-4">
+<h2 class="font-semibold text-lg">Paramètres</h2>
+<div>
+<label class="block text-sm font-medium text-slate-700 mb-1">Devise
+d'affichage</label>
+<select id="currencySelect" class="border border-slate-300 rounded-lg px-3 py-2
+text-sm">
+<option value="EUR">EUR (€)</option>
+<option value="USD">USD ($)</option>
+<option value="HTG">HTG (G)</option>
+</select>
+</div>
+</section>
+
+</main>
+</div>
+</div>
+<!-- Modal Add Transaction -->
+<div id="txModal" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center p-4 z-50">
+<div class="bg-white rounded-xl border border-slate-200 w-full max-w-md p-6 space-y-4">
+<div class="flex items-center justify-between">
+<h3 class="font-semibold text-lg">Ajouter une transaction</h3>
+<button id="closeModalBtn" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+</div>
+<form id="txForm" class="space-y-3 text-sm">
+<div>
+<label class="block text-slate-600 mb-1">Libellé</label>
+<input name="label" required placeholder="Ex. Vente ou Courses" class="w-full
+border border-slate-300 rounded-lg px-3 py-2" />
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-slate-600 mb-1">Type</label>
+<select name="type" class="w-full border border-slate-300 rounded-lg px-3 py-2">
+<option value="expense">Dépense (-)</option>
+<option value="income">Revenu (+)</option>
+</select>
+</div>
+<div>
+
+<label class="block text-slate-600 mb-1">Montant</label>
+<input name="amount" type="number" step="0.01" min="0.01" required
+placeholder="50.00" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+</div>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-slate-600 mb-1">Catégorie</label>
+<select name="category" class="w-full border border-slate-300 rounded-lg px-3
+py-2">
+<option>Alimentation</option>
+<option>Logement</option>
+<option>Transports</option>
+<option>Loisirs &amp; Shopping</option>
+<option>Santé &amp; Autres</option>
+<option>Revenus</option>
+</select>
+</div>
+<div>
+<label class="block text-slate-600 mb-1">Compte</label>
+<input name="account" value="Compte Courant" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+</div>
+</div>
+<div class="pt-2 flex justify-end gap-2">
+<button type="button" id="cancelModalBtn" class="px-4 py-2 rounded-lg border
+border-slate-300">Annuler</button>
+<button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white
+font-medium hover:bg-emerald-700">Enregistrer</button>
+</div>
+
+</form>
+</div>
+</div>
+<!-- Modal Add Goal -->
+<div id="goalModal" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center p-4 z-50">
+<div class="bg-white rounded-xl border border-slate-200 w-full max-w-md p-6 space-y-4">
+<div class="flex items-center justify-between">
+<h3 class="font-semibold text-lg">Nouvel objectif d'épargne</h3>
+<button id="closeGoalModalBtn" class="text-slate-400 hover:text-slate-700"><i
+data-lucide="x" class="w-5 h-5"></i></button>
+</div>
+<form id="goalForm" class="space-y-3 text-sm">
+<div>
+<label class="block text-slate-600 mb-1">Nom de l'objectif</label>
+<input name="name" required placeholder="Ex. Fonds d'Urgence" class="w-full
+border border-slate-300 rounded-lg px-3 py-2" />
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-slate-600 mb-1">Déjà épargné</label>
+<input name="current" type="number" step="0.01" min="0" value="0" required
+class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+</div>
+<div>
+<label class="block text-slate-600 mb-1">Cible</label>
+<input name="target" type="number" step="0.01" min="1" required
+placeholder="1000" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+
+</div>
+</div>
+<div class="pt-2 flex justify-end gap-2">
+<button type="button" id="cancelGoalModalBtn" class="px-4 py-2 rounded-lg
+border border-slate-300">Annuler</button>
+<button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white
+font-medium hover:bg-emerald-700">Créer</button>
+</div>
+</form>
+</div>
+</div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+getFirestore,
+collection,
+doc,
+addDoc,
+deleteDoc,
+setDoc,
+onSnapshot,
+query,
+orderBy,
+serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const firebaseConfig = {
+
+apiKey: "AIzaSyDa0Ay2qYg53NdYYy0F26V-rngq5-SRfUs",
+authDomain: "gestionfinanciere-b517f.firebaseapp.com",
+projectId: "gestionfinanciere-b517f",
+storageBucket: "gestionfinanciere-b517f.firebasestorage.app",
+messagingSenderId: "942881507921",
+appId: "1:942881507921:web:978d5667fb1477e3a54670",
+measurementId: "G-QRH9YXZJ2L"
+};
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const WORKSPACE_ID = "solo_workspace";
+const SYMBOLS = { EUR: { s: '€', pos: 'after' }, USD: { s: '$', pos: 'before' }, HTG: { s: 'G',
+pos: 'after' } };
+let currency = 'EUR';
+let transactions = [];
+let goals = [];
+let cashflowChart, categoryChart;
+function fmt(val) {
+const cfg = SYMBOLS[currency] || SYMBOLS.EUR;
+const num = Number(val || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2,
+maximumFractionDigits: 2 });
+return cfg.pos === 'before' ? `${cfg.s}${num}` : `${num} ${cfg.s}`;
+}
+function showError(msg) {
+const banner = document.getElementById('dbErrorBanner');
+
+banner.textContent = msg;
+banner.classList.remove('hidden');
+document.getElementById('syncStatus').innerHTML = `<span class="w-2 h-2
+rounded-full bg-rose-500"></span> Erreur Firestore`;
+}
+function setOnline() {
+document.getElementById('dbErrorBanner').classList.add('hidden');
+document.getElementById('syncStatus').innerHTML = `<span class="w-2 h-2
+rounded-full bg-emerald-500"></span> Synchronisé`;
+}
+// Listeners Firestore (sans authentification)
+onSnapshot(doc(db, 'workspaces', WORKSPACE_ID), (snap) => {
+setOnline();
+if (snap.exists() && snap.data().currency) {
+currency = snap.data().currency;
+document.getElementById('currencySelect').value = currency;
+render();
+}
+}, (err) => showError("Settings : " + err.message));
+const txQ = query(collection(db, 'workspaces', WORKSPACE_ID, 'transactions'),
+orderBy('createdAt', 'desc'));
+onSnapshot(txQ, (snap) => {
+setOnline();
+transactions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+render();
+}, (err) => showError("Transactions : " + err.message));
+
+onSnapshot(collection(db, 'workspaces', WORKSPACE_ID, 'goals'), (snap) => {
+setOnline();
+goals = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+render();
+}, (err) => showError("Objectifs : " + err.message));
+function render() {
+const incomes = transactions.filter(t => t.amount > 0);
+const expenses = transactions.filter(t => t.amount < 0);
+const totalIncome = incomes.reduce((s, t) => s + t.amount, 0);
+const totalExpense = expenses.reduce((s, t) => s + Math.abs(t.amount), 0);
+const balance = totalIncome - totalExpense;
+const savings = Math.max(0, balance);
+const rate = totalIncome > 0 ? ((savings / totalIncome) * 100).toFixed(1) : '0.0';
+document.getElementById('kpiBalance').textContent = fmt(balance);
+document.getElementById('kpiIncome').textContent = fmt(totalIncome);
+document.getElementById('kpiIncomeCount').textContent = `${incomes.length}
+entrée(s)`;
+document.getElementById('kpiExpenses').textContent = fmt(totalExpense);
+document.getElementById('kpiExpenseCount').textContent = `${expenses.length}
+sortie(s)`;
+document.getElementById('kpiSavings').textContent = fmt(savings);
+document.getElementById('kpiSavingsRate').textContent = `Taux : ${rate}%`;
+const q = document.getElementById('searchInput').value.trim().toLowerCase();
+const filtered = transactions.filter(t =>
+
+!q || (t.label || '').toLowerCase().includes(q) || (t.category ||
+'').toLowerCase().includes(q)
+);
+document.getElementById('recentTxList').innerHTML = filtered.length === 0
+? `<p class="text-xs text-slate-400 py-4 text-center">Aucune transaction. Clique sur
+« Ajouter ».</p>`
+: filtered.slice(0, 6).map(t => `
+<div class="py-2.5 flex items-center justify-between gap-2">
+<div class="min-w-0">
+<div class="font-medium text-slate-900 truncate">${t.label}</div>
+<div class="text-xs text-slate-500">${t.date || ''} · ${t.category}</div>
+</div>
+<div class="font-semibold whitespace-nowrap ${t.amount >= 0 ? 'text-emerald-600' : 'text-slate-800'}">
+${t.amount >= 0 ? '+' : ''}${fmt(t.amount)}
+</div>
+</div>
+`).join('');
+document.getElementById('allTxTable').innerHTML = filtered.map(t => `
+<tr>
+<td class="py-2.5 pr-4 text-slate-500">${t.date || ''}</td>
+<td class="py-2.5 pr-4 font-medium">${t.label}</td>
+<td class="py-2.5 pr-4">${t.category}</td>
+<td class="py-2.5 pr-4 text-slate-500">${t.account || ''}</td>
+<td class="py-2.5 pr-4 text-right font-semibold ${t.amount >= 0 ? 'text-emerald-600'
+: 'text-slate-800'}">
+${t.amount >= 0 ? '+' : ''}${fmt(t.amount)}
+
+</td>
+<td class="py-2.5 text-right">
+<button data-del-tx="${t.id}" class="text-xs text-rose-600
+hover:underline">Supprimer</button>
+</td>
+</tr>
+`).join('');
+document.querySelectorAll('[data-del-tx]').forEach(btn => {
+btn.addEventListener('click', () => deleteDoc(doc(db, 'workspaces', WORKSPACE_ID,
+'transactions', btn.dataset.delTx)));
+});
+const goalsHtml = goals.length === 0
+? `<p class="text-xs text-slate-400 py-4 text-center">Aucun objectif créé.</p>`
+: goals.map(g => {
+const pct = Math.min(100, Math.round(((g.current || 0) / (g.target || 1)) * 100));
+return `
+<div>
+<div class="flex justify-between items-center text-xs mb-1">
+<span class="font-medium text-slate-800">${g.name}</span>
+<span class="flex items-center gap-2 text-slate-500">
+${fmt(g.current)} / ${fmt(g.target)} (${pct}%)
+<button data-del-goal="${g.id}" class="text-rose-500
+hover:underline">×</button>
+</span>
+</div>
+<div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+<div class="h-full bg-emerald-600 rounded-full" style="width:${pct}%"></div>
+
+</div>
+</div>
+`;
+}).join('');
+document.getElementById('goalsList').innerHTML = goalsHtml;
+document.getElementById('goalsListFull').innerHTML = goalsHtml;
+document.querySelectorAll('[data-del-goal]').forEach(btn => {
+btn.addEventListener('click', () => deleteDoc(doc(db, 'workspaces', WORKSPACE_ID,
+'goals', btn.dataset.delGoal)));
+});
+updateCharts(expenses, totalExpense);
+}
+function updateCharts(expenses, totalExpense) {
+const catTotals = {};
+expenses.forEach(t => {
+catTotals[t.category] = (catTotals[t.category] || 0) + Math.abs(t.amount);
+});
+const labels = Object.keys(catTotals);
+const values = Object.values(catTotals);
+const palette = ['#3B82F6', '#10B981', '#06B6D4', '#F59E0B', '#8B5CF6', '#F43F5E'];
+document.getElementById('categoryLegend').innerHTML = labels.map((l, i) => {
+const pct = totalExpense > 0 ? Math.round((values[i] / totalExpense) * 100) : 0;
+return `<li class="flex items-center justify-between">
+<span class="flex items-center gap-2 text-slate-700">
+
+<span class="w-2.5 h-2.5 rounded-full" style="background:${palette[i %
+palette.length]}"></span>${l}
+</span>
+<span class="font-medium text-slate-900">${pct}%</span>
+</li>`;
+}).join('');
+categoryChart?.destroy();
+categoryChart = new Chart(document.getElementById('categoryChart'), {
+type: 'doughnut',
+data: { labels, datasets: [{ data: values.length ? values : [1], backgroundColor:
+values.length ? palette : ['#E5E7EB'], borderWidth: 0 }] },
+options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: {
+legend: { display: false } } }
+});
+const allCats = [...new Set(transactions.map(t => t.category))];
+const incData = allCats.map(c => transactions.filter(t => t.category === c &&
+t.amount > 0).reduce((s, t) => s + t.amount, 0));
+const expData = allCats.map(c => transactions.filter(t => t.category === c &&
+t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0));
+cashflowChart?.destroy();
+cashflowChart = new Chart(document.getElementById('cashflowChart'), {
+type: 'bar',
+data: {
+labels: allCats.length ? allCats : ['Aucune donnée'],
+datasets: [
+{ label: 'Revenus', data: allCats.length ? incData : [0], backgroundColor: '#10B981',
+borderRadius: 6 },
+
+{ label: 'Dépenses', data: allCats.length ? expData : [0], backgroundColor:
+'#F43F5E', borderRadius: 6 }
+]
+},
+options: { responsive: true, maintainAspectRatio: false }
+});
+}
+// Navigation
+document.querySelectorAll('.nav-btn').forEach(btn => {
+btn.addEventListener('click', () => {
+const tab = btn.dataset.tab;
+document.querySelectorAll('.nav-btn').forEach(b => b.className = 'nav-btn whitespace-nowrap flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 hover:bg-slate-50');
+btn.className = 'nav-btn whitespace-nowrap flex items-center gap-3 px-3 py-2.5 rounded-lg bg-emerald-50 text-emerald-700 font-medium';
+document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+document.getElementById(`tab-${tab}`).classList.remove('hidden');
+});
+});
+// Modals
+const txModal = document.getElementById('txModal');
+const goalModal = document.getElementById('goalModal');
+document.getElementById('openModalBtn').onclick = () => {
+txModal.classList.remove('hidden'); txModal.classList.add('flex'); };
+const closeTx = () => { txModal.classList.add('hidden');
+txModal.classList.remove('flex'); };
+document.getElementById('closeModalBtn').onclick = closeTx;
+
+document.getElementById('cancelModalBtn').onclick = closeTx;
+document.getElementById('openGoalModalBtn').onclick = () => {
+goalModal.classList.remove('hidden'); goalModal.classList.add('flex'); };
+const closeGoal = () => { goalModal.classList.add('hidden');
+goalModal.classList.remove('flex'); };
+document.getElementById('closeGoalModalBtn').onclick = closeGoal;
+document.getElementById('cancelGoalModalBtn').onclick = closeGoal;
+document.getElementById('txForm').addEventListener('submit', async (e) => {
+e.preventDefault();
+const fd = new FormData(e.target);
+const rawAmount = Math.abs(parseFloat(fd.get('amount')));
+const amount = fd.get('type') === 'expense' ? -rawAmount : rawAmount;
+await addDoc(collection(db, 'workspaces', WORKSPACE_ID, 'transactions'), {
+label: fd.get('label'),
+category: fd.get('category'),
+account: fd.get('account') || 'Compte Courant',
+amount,
+date: new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }),
+createdAt: serverTimestamp()
+});
+e.target.reset();
+closeTx();
+});
+document.getElementById('goalForm').addEventListener('submit', async (e) => {
+e.preventDefault();
+const fd = new FormData(e.target);
+
+await addDoc(collection(db, 'workspaces', WORKSPACE_ID, 'goals'), {
+name: fd.get('name'),
+current: parseFloat(fd.get('current')) || 0,
+target: parseFloat(fd.get('target')) || 1
+});
+e.target.reset();
+closeGoal();
+});
+document.getElementById('searchInput').addEventListener('input', render);
+document.getElementById('currencySelect').addEventListener('change', async (e) => {
+currency = e.target.value;
+await setDoc(doc(db, 'workspaces', WORKSPACE_ID), { currency }, { merge: true });
+render();
+});
+lucide.createIcons();
+render();
+</script>
+</body>
+</html>
